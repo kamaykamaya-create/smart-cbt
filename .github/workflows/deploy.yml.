@@ -18,12 +18,22 @@ jobs:
       url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Ekstrak ZIP
         run: |
-          test -f smart-cbt-pwa.zip || { echo "::error::smart-cbt-pwa.zip tidak ada di halaman utama repository"; exit 1; }
-          unzip -q smart-cbt-pwa.zip -d _site
-          test -f _site/sekolah/index.html && test -f _site/kampus/index.html
-          sed -i "s/__VERSI__/${GITHUB_SHA::7}/" _site/*/sw.js
+          pilih=""; terbaru=0
+          for z in *.zip; do
+            unzip -l "$z" 2>/dev/null | grep "sekolah/maskable-512.png" >/dev/null || continue
+            t=$(git log -1 --format=%ct -- "$z" 2>/dev/null); t=${t:-1}
+            if [ "$t" -gt "$terbaru" ]; then terbaru=$t; pilih="$z"; fi
+          done
+          if [ -z "$pilih" ]; then echo "::error::Belum ada ZIP versi baru (berisi ikon). Unggah smart-cbt-pwa.zip yang terbaru."; exit 1; fi
+          echo "Memakai: $pilih"
+          unzip -q "$pilih" -d _ekstrak
+          akar=$(dirname "$(dirname "$(find _ekstrak -path '*sekolah/maskable-512.png' | head -1)")")
+          mv "$akar" _site
+          sed -i "s/__VERSI__/${GITHUB_SHA::7}/" _site/sekolah/sw.js _site/kampus/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
